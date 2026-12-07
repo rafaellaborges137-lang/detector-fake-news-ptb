@@ -1,0 +1,34 @@
+# Detector de Fake News em Português
+
+> README provisório. A versão final, com resultados reais e instruções completas, será escrita na última etapa do projeto.
+
+Projeto de portfólio que classifica textos de notícias em português como possivelmente falsos ou verdadeiros, a partir de padrões de escrita. É composto por:
+
+- um modelo de aprendizado de máquina (Naive Bayes Multinomial calibrado, comparado com Regressão Logística);
+- uma API local feita com FastAPI;
+- uma extensão do Chrome que envia um trecho selecionado para a API e mostra o resultado.
+
+**Importante:** o modelo não verifica fatos. Ele só reconhece padrões de escrita parecidos com os do corpus de treino.
+
+## Estrutura do repositório
+
+| Pasta | Conteúdo |
+|---|---|
+| `notebooks/` | Exploração dos dados e comparação de modelos |
+| `src/` | Código de predição reutilizado pela API |
+| `api/` | API em FastAPI |
+| `extensao/` | Extensão do Chrome (Manifest V3) |
+| `scripts/` | Scripts auxiliares, como o download dos dados |
+| `tests/` | Testes automatizados com pytest |
+
+## Dados
+
+Este projeto usa o [Fake.br Corpus](https://github.com/roneysco/Fake.br-Corpus). Os dados não ficam neste repositório. Para baixá-los:
+
+```bash
+python scripts/baixar_dados.py
+```
+
+## Origem
+
+Este projeto nasceu no desafio em grupo de Fake News (Grupo 2) da Residência em IA. Esta é uma versão individual: do trabalho em grupo, foi reaproveitado apenas o modelo Naive Bayes calibrado desenvolvido pela autora.
