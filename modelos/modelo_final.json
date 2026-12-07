@@ -1,0 +1,86 @@
+{
+  "modelo": "Regressão Logística (TF-IDF de palavras e pares de palavras) calibrada",
+  "hiperparametros": {
+    "C": 100,
+    "calibracao": "sigmoid",
+    "semente": 42
+  },
+  "limiar_confianca": 0.8,
+  "criterio_do_limiar": "Na validação, o modelo só responde nas faixas de confiança (de 0,1 em 0,1) com pelo menos 80% de acerto; abaixo do limiar, 'nao_verificado'.",
+  "acuracia_por_faixa_na_validacao": [
+    {
+      "faixa": "0.5 a 0.6",
+      "textos": 43,
+      "acuracia": 0.6512
+    },
+    {
+      "faixa": "0.6 a 0.7",
+      "textos": 48,
+      "acuracia": 0.75
+    },
+    {
+      "faixa": "0.7 a 0.8",
+      "textos": 57,
+      "acuracia": 0.7018
+    },
+    {
+      "faixa": "0.8 a 0.9",
+      "textos": 98,
+      "acuracia": 0.8673
+    },
+    {
+      "faixa": "0.9 a 1.0",
+      "textos": 807,
+      "acuracia": 0.9926
+    }
+  ],
+  "classe_positiva": "falsa",
+  "metricas": {
+    "validacao_sem_limiar": {
+      "acuracia": 0.9402,
+      "precisao": 0.9381,
+      "recall": 0.9434,
+      "f1": 0.9407,
+      "brier": 0.0467
+    },
+    "validacao_com_limiar": {
+      "cobertura": 0.8594,
+      "nao_verificados": 148,
+      "respondidos": 905,
+      "acuracia_nos_respondidos": 0.979,
+      "precisao_nos_respondidos": 0.987,
+      "recall_nos_respondidos": 0.9722,
+      "f1_nos_respondidos": 0.9795
+    },
+    "teste_sem_limiar": {
+      "acuracia": 0.9061,
+      "precisao": 0.8954,
+      "recall": 0.9208,
+      "f1": 0.9079,
+      "brier": 0.0681
+    },
+    "teste_com_limiar": {
+      "cobertura": 0.8349,
+      "nao_verificados": 174,
+      "respondidos": 880,
+      "acuracia_nos_respondidos": 0.9557,
+      "precisao_nos_respondidos": 0.9642,
+      "recall_nos_respondidos": 0.9493,
+      "f1_nos_respondidos": 0.9567
+    }
+  },
+  "tamanhos": {
+    "treino": 4916,
+    "validacao": 1053,
+    "teste": 1054
+  },
+  "faixa_de_probabilidades_no_teste": {
+    "minima": 0.0,
+    "maxima": 0.999999
+  },
+  "versoes": {
+    "python": "3.11.9",
+    "scikit-learn": "1.9.1"
+  },
+  "treinado_em": "2026-12-07"
+}

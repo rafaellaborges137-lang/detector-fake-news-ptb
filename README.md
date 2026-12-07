@@ -38,8 +38,11 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python scripts/baixar_dados.py
+python scripts/treinar_modelo.py
 jupyter notebook notebooks
 ```
+
+O `treinar_modelo.py` gera `modelos/modelo_final.joblib` (o modelo, fora do git) e `modelos/modelo_final.json` (limiar de confiança e métricas).
 
 Ative o ambiente virtual antes de abrir o Jupyter. Sem isso, o Jupyter pode usar o Python do sistema, com outras versões das bibliotecas.
 
