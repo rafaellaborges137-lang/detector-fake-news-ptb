@@ -44,6 +44,14 @@ jupyter notebook notebooks
 
 O `treinar_modelo.py` gera `modelos/modelo_final.joblib` (o modelo, fora do git) e `modelos/modelo_final.json` (limiar de confiança e métricas).
 
+Para ligar a API (depois de treinar o modelo):
+
+```powershell
+uvicorn api.main:app --host 127.0.0.1 --port 8000
+```
+
+A documentação interativa fica em http://127.0.0.1:8000/docs. A rota principal é `POST /analisar`, que recebe `{"text": "..."}`.
+
 Ative o ambiente virtual antes de abrir o Jupyter. Sem isso, o Jupyter pode usar o Python do sistema, com outras versões das bibliotecas.
 
 ## Origem
