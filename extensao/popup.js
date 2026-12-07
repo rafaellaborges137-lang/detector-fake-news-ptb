@@ -18,6 +18,10 @@ const ENDERECO_API = "http://127.0.0.1:8000";
 const TEMPO_LIMITE_MS = 15000;      // desiste se a API não responder em 15 segundos
 const MAXIMO_CARACTERES = 50000;    // o mesmo limite da API
 const MINIMO_PALAVRAS = 20;         // o mesmo mínimo da API
+// Abaixo disso, um trecho selecionado é "curto". Em notícias reais (teste de
+// 07/12/2026), trechos de 1 ou 2 parágrafos ficaram "Não verificado" bem mais
+// vezes do que a notícia inteira.
+const PALAVRAS_TRECHO_CURTO = 100;
 const PALAVRAS_NA_BUSCA = 12;       // quantas palavras do título vão para a busca de checagens
 
 // Endereço do repositório do projeto no GitHub, usado pelo botão "Reportar erro".
@@ -523,6 +527,11 @@ async function iniciar() {
     return;
   }
   resultado.sinais = montarDetalhes(escolha, resultado);
+
+  // Trecho curto sem resultado conclusivo: sugere analisar a notícia inteira
+  if (resultado.status === "nao-verificado" && escolha.origem === "selecao" && palavrasQueSobraram < PALAVRAS_TRECHO_CURTO) {
+    resultado.detalhe = "Trechos curtos dão menos certeza. Clique no ícone sem selecionar nada para analisar a notícia inteira.";
+  }
   ultimoResultado = resultado;
   renderizar(resultado);
 }
