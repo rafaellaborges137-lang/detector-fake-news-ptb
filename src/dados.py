@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 
 import pandas as pd
+from sklearn.model_selection import train_test_split
 
 # Caminho padrão do corpus (criado pelo scripts/baixar_dados.py)
 RAIZ_PROJETO = Path(__file__).resolve().parent.parent
@@ -152,3 +153,54 @@ def carregar_corpus(pasta_corpus=PASTA_CORPUS, versao="size_normalized_texts", t
     else:
         tabela["texto"] = tabela["texto_original"]
     return tabela
+
+
+def preparar_corpus(pasta_corpus=PASTA_CORPUS):
+    """
+    Corpus pronto para a modelagem:
+    - sem cabeçalho (título e subtítulo);
+    - sem textos com menos de MINIMO_PALAVRAS palavras no corpo;
+    - sem corpos repetidos (fica só a primeira cópia).
+    """
+    tabela = carregar_corpus(pasta_corpus)
+    tabela = tabela[tabela["texto"].apply(contar_palavras) >= MINIMO_PALAVRAS]
+    tabela = tabela.drop_duplicates(subset="texto", keep="first")
+    return tabela.reset_index(drop=True)
+
+
+def dividir_por_par(tabela, semente=42, fracao_validacao=0.15, fracao_teste=0.15):
+    """
+    Divide a tabela em treino, validação e teste.
+
+    As duas notícias de um par (mesmo id, mesmo assunto) ficam SEMPRE no mesmo
+    conjunto. Assim o modelo não vê, no treino, o assunto de uma notícia de teste.
+
+    A divisão é estratificada pelo tipo de par: quase todos os pares são
+    "completos" (uma falsa e uma verdadeira), mas alguns ficaram "incompletos"
+    (só uma das notícias) depois dos filtros. Cada conjunto recebe a mesma
+    proporção de pares completos, o que mantém as classes equilibradas.
+    A semente fixa faz a divisão sair sempre igual.
+    """
+    classes_por_par = tabela.groupby("id")["classe"].nunique()
+    composicao = classes_por_par.map({2: "completo", 1: "incompleto"})
+    ids = composicao.index.to_numpy()
+
+    # 1º corte: treino x (validação + teste)
+    ids_treino, ids_resto = train_test_split(
+        ids,
+        test_size=fracao_validacao + fracao_teste,
+        stratify=composicao.loc[ids],
+        random_state=semente,
+    )
+    # 2º corte: validação x teste
+    ids_validacao, ids_teste = train_test_split(
+        ids_resto,
+        test_size=fracao_teste / (fracao_validacao + fracao_teste),
+        stratify=composicao.loc[ids_resto],
+        random_state=semente,
+    )
+
+    treino = tabela[tabela["id"].isin(ids_treino)].reset_index(drop=True)
+    validacao = tabela[tabela["id"].isin(ids_validacao)].reset_index(drop=True)
+    teste = tabela[tabela["id"].isin(ids_teste)].reset_index(drop=True)
+    return treino, validacao, teste

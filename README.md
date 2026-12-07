@@ -45,4 +45,4 @@ Ative o ambiente virtual antes de abrir o Jupyter. Sem isso, o Jupyter pode usar
 
 ## Origem
 
-Este projeto nasceu no desafio em grupo de Fake News (Grupo 2) da Residência em IA. Esta é uma versão individual: do trabalho em grupo, foi reaproveitado apenas o modelo Naive Bayes calibrado desenvolvido pela autora.
+Este projeto nasceu no desafio em grupo de Fake News (Grupo 2) da Residência em IA, no qual a autora desenvolveu o modelo Naive Bayes calibrado. Esta é uma versão individual, com todo o código escrito do zero.
