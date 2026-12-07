@@ -227,23 +227,55 @@ function extrairDaPagina() {
     lerMeta('meta[name="description"]'),
   ].filter((texto, posicao, lista) => texto && lista.indexOf(texto) === posicao);
 
-  // Parágrafos com pelo menos 8 palavras: pula legendas, créditos e links soltos
-  const paragrafosDe = (raiz) => Array.from(raiz.querySelectorAll("p"))
+  // Partes da página que não são o corpo da notícia: fotos e legendas, caixas
+  // laterais, menus, rodapés, listas ("entenda o caso", outras notícias),
+  // "leia também", newsletter e comentários
+  const FORA_DO_CORPO = [
+    "figure", "figcaption", "aside", "nav", "footer", "li", "a",
+    "[class*='relacionad']", "[class*='related']", "[class*='newsletter']",
+    "[class*='comment']", "[class*='coment']",
+  ].join(", ");
+
+  // Parágrafo que é quase todo link costuma ser título de outra notícia
+  const quaseTodoLink = (p) => {
+    const total = limpar(p.innerText).length;
+    const emLinks = Array.from(p.querySelectorAll("a")).reduce((soma, a) => soma + limpar(a.innerText).length, 0);
+    return total > 0 && emLinks / total >= 0.5;
+  };
+
+  // Avisos do site que aparecem no meio do texto. Eles não fazem parte da
+  // notícia e, nos testes com notícias reais, faziam o modelo errar.
+  // São frases inteiras de aviso, e não palavras soltas como "WhatsApp",
+  // porque notícias (inclusive falsas) também falam de WhatsApp e redes sociais.
+  const AVISO_DO_SITE = new RegExp([
+    "acesse o canal", "seguir o canal", "siga o canal", "siga o perfil",
+    "fique por dentro de tudo", "fique por dentro do que acontece", "para ficar por dentro",
+    "receba (as )?notícias", "sugira uma reportagem", "fonte preferida",
+    "acessos por dia", "assinantes podem", "ser assinante", "os comentários não representam",
+    "fala\\.br", "ouvidoria d[ao]", "sua opinião ajuda", "veja mais notícias",
+    "todos os direitos reservados", "(—|-)\\s*foto:", "^foto:",
+  ].join("|"), "i");
+
+  // Parágrafos com um mínimo de palavras: pula legendas, créditos e links soltos
+  const paragrafosDe = (raiz, minimoDePalavras) => Array.from(raiz.querySelectorAll("p"))
+    .filter((p) => !p.closest(FORA_DO_CORPO) && !quaseTodoLink(p))
     .map((p) => limpar(p.innerText))
-    .filter((texto) => contarPalavras(texto) >= 8 && !cabecalhos.includes(texto));
+    .filter((texto) => contarPalavras(texto) >= minimoDePalavras && !cabecalhos.includes(texto) && !AVISO_DO_SITE.test(texto));
   const totalDePalavras = (lista) => contarPalavras(lista.join(" "));
 
   // Procura o <article> com mais texto (páginas costumam ter outros, como "leia também")
   let paragrafos = [];
   for (const artigo of document.querySelectorAll("article")) {
-    const candidatos = paragrafosDe(artigo);
+    const candidatos = paragrafosDe(artigo, 8);
     if (totalDePalavras(candidatos) > totalDePalavras(paragrafos)) {
       paragrafos = candidatos;
     }
   }
-  // Sem <article> com texto suficiente: usa o <main> ou a página inteira
+  // Sem <article> com texto suficiente: usa o <main> ou a página inteira, mas só
+  // com parágrafos de 15 palavras ou mais, porque fora do <article> há muitas
+  // frases curtas de propaganda e chamadas para outras matérias
   if (totalDePalavras(paragrafos) < 20) {
-    paragrafos = paragrafosDe(document.querySelector("main") || document.body);
+    paragrafos = paragrafosDe(document.querySelector("main") || document.body, 15);
   }
 
   return { selecao, titulo, cabecalhos, paragrafos };
@@ -465,7 +497,8 @@ async function iniciar() {
       status: "erro",
       url: enderecoExibido,
       titulo: "Não encontrei o texto da notícia",
-      detalhe: "Selecione pelo menos 20 palavras do corpo da notícia, sem o título, e clique no ícone de novo.",
+      detalhe: "Selecione pelo menos 20 palavras do corpo da notícia, sem o título, e clique no ícone de novo. " +
+        "Em sites só para assinantes, o texto pode não estar disponível na página.",
     });
     return;
   }
