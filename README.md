@@ -67,6 +67,22 @@ A extensão usa a fonte [Inter](https://github.com/rsms/inter), distribuída sob
 
 Ative o ambiente virtual antes de abrir o Jupyter. Sem isso, o Jupyter pode usar o Python do sistema, com outras versões das bibliotecas.
 
+## Testes
+
+Com o ambiente virtual ativado, na raiz do projeto:
+
+```powershell
+python -m pytest
+```
+
+Os testes conferem a validação do texto, as regras de classificação (limiar de confiança e probabilidades entre 1% e 99%), as mensagens de erro e o CORS da API. A maioria usa um modelo falso, então roda mesmo sem o modelo treinado. Os testes com o modelo real são pulados se `modelos/modelo_final.joblib` não existir.
+
+Um teste extra refaz a divisão dos dados e confere se o modelo salvo reproduz as métricas gravadas em `modelos/modelo_final.json`. Ele lê o corpus inteiro e pode levar alguns minutos, por isso fica fora da rodada normal:
+
+```powershell
+python -m pytest -m lento
+```
+
 ## Origem
 
 Este projeto nasceu no desafio em grupo de Fake News (Grupo 2) da Residência em IA, no qual a autora desenvolveu o modelo Naive Bayes calibrado. Esta é uma versão individual, com todo o código escrito do zero.
