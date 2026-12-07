@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Detector de Fake News</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <h1>Detector de Fake News</h1>
+
+    <!-- Mensagens de andamento e de erro. aria-live faz o leitor de tela anunciar as mudanças. -->
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <!-- Resultado da análise (fica escondido até a API responder) -->
+    <section id="resultado" class="resultado" tabindex="-1" aria-labelledby="resultado-rotulo" hidden>
+      <h2 class="resultado-titulo">
+        <span id="resultado-icone" class="resultado-icone" aria-hidden="true"></span>
+        <span id="resultado-rotulo"></span>
+      </h2>
+      <p id="resultado-explicacao" class="resultado-explicacao"></p>
+      <dl class="numeros">
+        <div>
+          <dt>Confiança do modelo</dt>
+          <dd id="confianca"></dd>
+        </div>
+        <div>
+          <dt>Probabilidade de ser falsa</dt>
+          <dd id="prob-falsa"></dd>
+        </div>
+      </dl>
+      <p id="aviso" class="aviso"></p>
+    </section>
+
+    <!-- Texto analisado: vem da seleção na página, mas também pode ser colado ou editado aqui -->
+    <form id="formulario" novalidate>
+      <label for="texto">Texto para analisar</label>
+      <p id="dica" class="dica">
+        Selecione na página um trecho do corpo da notícia (sem o título), com pelo menos 20 palavras,
+        e clique no ícone da extensão. Você também pode colar o texto aqui.
+      </p>
+      <textarea id="texto" rows="6" aria-describedby="dica contador atalho"></textarea>
+      <p id="contador" class="contador">0 palavras</p>
+      <button type="submit" id="botao">Analisar</button>
+      <p id="atalho" class="atalho">Dica: na caixa de texto, Ctrl + Enter também analisa.</p>
+    </form>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

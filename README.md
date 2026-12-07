@@ -52,6 +52,13 @@ uvicorn api.main:app --host 127.0.0.1 --port 8000
 
 A documentação interativa fica em http://127.0.0.1:8000/docs. A rota principal é `POST /analisar`, que recebe `{"text": "..."}`.
 
+Para instalar a extensão (com a API ligada):
+
+1. No Chrome, abra `chrome://extensions` (no Edge, `edge://extensions`; no Brave, `brave://extensions`).
+2. Ative o **Modo do desenvolvedor**.
+3. Clique em **Carregar sem compactação** e escolha a pasta `extensao` deste projeto.
+4. Numa página de notícia, selecione um trecho do corpo do texto (pelo menos 20 palavras) e clique no ícone da extensão, ou use o atalho `Alt + Shift + F`.
+
 Ative o ambiente virtual antes de abrir o Jupyter. Sem isso, o Jupyter pode usar o Python do sistema, com outras versões das bibliotecas.
 
 ## Origem
