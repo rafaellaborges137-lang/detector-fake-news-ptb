@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Detector de Fake News (PT-BR)",
-  "version": "1.0.0",
-  "description": "Analisa o trecho selecionado com um modelo local treinado no Fake.br Corpus. Reconhece padrões de escrita; não verifica fatos.",
+  "version": "1.1.0",
+  "description": "Analisa o texto selecionado ou, sem seleção, os parágrafos da notícia, com um modelo local treinado no Fake.br Corpus. Reconhece padrões de escrita; não verifica fatos.",
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Analisar o texto selecionado (Alt+Shift+F)",
+    "default_title": "Verificar a notícia desta página (Alt+Shift+F)",
     "default_icon": {
       "16": "icones/icone16.png",
       "32": "icones/icone32.png",
@@ -24,7 +24,7 @@
   "commands": {
     "_execute_action": {
       "suggested_key": { "default": "Alt+Shift+F" },
-      "description": "Abrir o detector com o texto selecionado"
+      "description": "Abrir o verificador na página atual"
     }
   }
 }

@@ -1,49 +1,71 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-tema="claro">
 <head>
-  <meta charset="utf-8">
-  <title>Detector de Fake News</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verificador de notícias</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <main>
-    <h1>Detector de Fake News</h1>
+  <!-- data-status: carregando | erro | falso | nao-verificado | confiavel (definido pelo popup.js) -->
+  <main class="popup" id="popup" data-status="carregando">
 
-    <!-- Mensagens de andamento e de erro. aria-live faz o leitor de tela anunciar as mudanças. -->
-    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <!-- Cabeçalho -->
+    <header class="cabecalho">
+      <div class="marca" aria-hidden="true">
+        <span class="icone icone-19 icone-escudo"></span>
+      </div>
+      <div class="identificacao">
+        <h1 class="titulo">Verificador de notícias</h1>
+        <p class="subtitulo">Análise da página atual</p>
+      </div>
+      <!-- A extensão ainda não tem página de opções, então a engrenagem fica escondida -->
+      <button class="botao-icone" id="botao-configuracoes" type="button" aria-label="Configurações" hidden>
+        <span class="icone icone-17 icone-engrenagem" aria-hidden="true"></span>
+      </button>
+    </header>
 
-    <!-- Resultado da análise (fica escondido até a API responder) -->
-    <section id="resultado" class="resultado" tabindex="-1" aria-labelledby="resultado-rotulo" hidden>
-      <h2 class="resultado-titulo">
-        <span id="resultado-icone" class="resultado-icone" aria-hidden="true"></span>
-        <span id="resultado-rotulo"></span>
-      </h2>
-      <p id="resultado-explicacao" class="resultado-explicacao"></p>
-      <dl class="numeros">
-        <div>
-          <dt>Confiança do modelo</dt>
-          <dd id="confianca"></dd>
-        </div>
-        <div>
-          <dt>Probabilidade de ser falsa</dt>
-          <dd id="prob-falsa"></dd>
-        </div>
-      </dl>
-      <p id="aviso" class="aviso"></p>
+    <!-- Página analisada -->
+    <div class="pagina-atual">
+      <span class="icone icone-16 icone-globo" aria-hidden="true"></span>
+      <span class="url" id="url-pagina"></span>
+    </div>
+
+    <!-- Cartão de veredito (também mostra o carregamento e os erros) -->
+    <section class="cartao" aria-labelledby="titulo-veredito" aria-live="polite">
+      <div class="cartao-topo">
+        <span class="selo">
+          <span class="icone icone-14" id="icone-status" aria-hidden="true" hidden></span>
+          <span id="rotulo-status">Analisando</span>
+        </span>
+        <span class="confianca" id="texto-confianca"></span>
+      </div>
+      <h2 class="cartao-titulo" id="titulo-veredito">Lendo o texto da página</h2>
+      <p class="cartao-detalhe" id="detalhe-veredito" hidden></p>
+      <div class="barra" id="barra" role="progressbar" aria-label="Confiança do modelo"
+           aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+        <div class="barra-preenchimento" id="barra-preenchimento"></div>
+      </div>
     </section>
 
-    <!-- Texto analisado: vem da seleção na página, mas também pode ser colado ou editado aqui -->
-    <form id="formulario" novalidate>
-      <label for="texto">Texto para analisar</label>
-      <p id="dica" class="dica">
-        Selecione na página um trecho do corpo da notícia (sem o título), com pelo menos 20 palavras,
-        e clique no ícone da extensão. Você também pode colar o texto aqui.
-      </p>
-      <textarea id="texto" rows="6" aria-describedby="dica contador atalho"></textarea>
-      <p id="contador" class="contador">0 palavras</p>
-      <button type="submit" id="botao">Analisar</button>
-      <p id="atalho" class="atalho">Dica: na caixa de texto, Ctrl + Enter também analisa.</p>
-    </form>
+    <!-- Sinais detectados (a API atual não devolve sinais, então a seção fica escondida) -->
+    <section class="sinais" id="secao-sinais" hidden>
+      <h3 class="sinais-titulo">Sinais detectados</h3>
+      <ul class="lista-sinais" id="lista-sinais"></ul>
+    </section>
+
+    <!-- Ações (aparecem só quando há um resultado) -->
+    <div class="acoes" id="acoes" hidden>
+      <button class="botao botao-primario" id="botao-principal" type="button">Ver checagens</button>
+      <button class="botao botao-secundario" id="botao-reportar" type="button">Reportar erro</button>
+    </div>
+
+    <!-- Aviso -->
+    <footer class="aviso">
+      <span class="icone icone-14 icone-informacao" aria-hidden="true"></span>
+      <p>Análise por IA. Confirme em agências de checagem.</p>
+    </footer>
+
   </main>
   <script src="popup.js"></script>
 </body>

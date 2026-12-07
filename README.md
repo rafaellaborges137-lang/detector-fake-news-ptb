@@ -56,8 +56,10 @@ Para instalar a extensão (com a API ligada):
 
 1. No Chrome, abra `chrome://extensions` (no Edge, `edge://extensions`; no Brave, `brave://extensions`).
 2. Ative o **Modo do desenvolvedor**.
-3. Clique em **Carregar sem compactação** e escolha a pasta `extensao` deste projeto.
-4. Numa página de notícia, selecione um trecho do corpo do texto (pelo menos 20 palavras) e clique no ícone da extensão, ou use o atalho `Alt + Shift + F`.
+3. Clique em **Carregar sem compactação** e escolha a pasta `extensao` deste projeto (a própria pasta `extensao`, sem entrar na pasta `icones` que fica dentro dela).
+4. Numa página de notícia, clique no ícone da extensão ou use o atalho `Alt + Shift + F`. Se houver um trecho selecionado (pelo menos 20 palavras do corpo do texto), a extensão analisa esse trecho. Se não houver, ela pega sozinha os parágrafos da notícia, sem o título.
+
+O botão **Ver checagens** abre uma busca do Google pelo título da notícia em agências de checagem: Agência Lupa, Aos Fatos, Estadão Verifica, Fato ou Fake (g1), UOL Confere e Projeto Comprova.
 
 Ative o ambiente virtual antes de abrir o Jupyter. Sem isso, o Jupyter pode usar o Python do sistema, com outras versões das bibliotecas.
 

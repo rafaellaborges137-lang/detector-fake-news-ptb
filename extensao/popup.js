@@ -1,133 +1,300 @@
-/*
-  Lógica do popup da extensão.
+/* =========================================================
+   Verificador de notícias: lógica do popup
 
-  1. Ao abrir, lê o texto selecionado na aba atual.
-  2. Se houver texto suficiente, envia para a API local e mostra o resultado.
-  3. A caixa de texto permite colar ou editar o texto e analisar de novo.
+   1. Ao abrir, lê a aba atual: endereço, título da notícia, texto
+      selecionado e parágrafos do corpo.
+   2. Envia o texto para a API local (POST /analisar). Se houver
+      texto selecionado, ele é usado; se não, os parágrafos da página.
+   3. Passa a resposta por adaptarRespostaApi() e depois por renderizar().
 
-  A API precisa estar ligada no computador:
-      uvicorn api.main:app --host 127.0.0.1 --port 8000
-*/
+   A API precisa estar ligada no computador:
+       uvicorn api.main:app --host 127.0.0.1 --port 8000
+   ========================================================= */
+"use strict";
 
 const ENDERECO_API = "http://127.0.0.1:8000";
-const MINIMO_PALAVRAS = 20; // o mesmo mínimo da API
-const TEMPO_LIMITE_MS = 15000; // desiste se a API não responder em 15 segundos
+const TEMPO_LIMITE_MS = 15000;      // desiste se a API não responder em 15 segundos
+const MAXIMO_CARACTERES = 50000;    // o mesmo limite da API
+const PALAVRAS_NA_BUSCA = 12;       // quantas palavras do título vão para a busca de checagens
 
-// Como mostrar cada resposta da API. O símbolo e o rótulo garantem que o
-// resultado não dependa só da cor.
-const RESULTADOS = {
-  falsa: {
-    rotulo: "Possivelmente falsa",
-    icone: "⚠",
-    classe: "falsa",
-    explicacao: "A escrita deste texto se parece com a das notícias falsas usadas no treino do modelo.",
+// Endereço do repositório do projeto no GitHub, usado pelo botão "Reportar erro".
+// Enquanto estiver vazio, o botão fica escondido.
+// Exemplo: "https://github.com/seu-usuario/nome-do-repositorio"
+const ENDERECO_REPOSITORIO = "";
+
+// Sites usados no botão "Ver checagens" (endereços conferidos em 07/12/2026)
+const SITES_DE_CHECAGEM = [
+  "agencialupa.org",                 // Agência Lupa
+  "aosfatos.org",                    // Aos Fatos
+  "estadao.com.br/estadao-verifica", // Estadão Verifica
+  "g1.globo.com/fato-ou-fake",       // Fato ou Fake (g1)
+  "noticias.uol.com.br/confere",     // UOL Confere
+  "projetocomprova.com.br",          // Projeto Comprova
+];
+
+/* Textos e ícones de cada status (iguais ao Figma).
+   "carregando" e "erro" usam o mesmo cartão, com as cores neutras. */
+const STATUS = {
+  "falso": {
+    rotulo: "Falso",
+    icone: "status-falso",
+    titulo: "Alta probabilidade de desinformação",
+    botaoPrincipal: "Ver checagens",
   },
-  verdadeira: {
-    rotulo: "Possivelmente verdadeira",
-    icone: "✓",
-    classe: "verdadeira",
-    explicacao: "A escrita deste texto se parece com a das notícias verdadeiras usadas no treino do modelo.",
+  "suspeito": {
+    // Faz parte do design, mas o modelo atual não tem essa categoria
+    rotulo: "Suspeito",
+    icone: "status-suspeito",
+    titulo: "Indícios de possível desinformação",
+    botaoPrincipal: "Ver checagens",
   },
-  nao_verificado: {
+  "nao-verificado": {
     rotulo: "Não verificado",
-    icone: "?",
-    classe: "nao-verificado",
-    explicacao: "O modelo não teve confiança suficiente para opinar sobre este texto.",
+    icone: "status-nao-verificado",
+    titulo: "Evidências insuficientes para avaliar",
+    botaoPrincipal: "Ver checagens",
+  },
+  "confiavel": {
+    rotulo: "Confiável",
+    icone: "status-confiavel",
+    titulo: "Baixa probabilidade de desinformação",
+    // A API não devolve fontes, então o botão também leva às checagens
+    botaoPrincipal: "Ver checagens",
+  },
+  "carregando": {
+    rotulo: "Analisando",
+    icone: null,
+    titulo: "Lendo o texto da página",
+    semConfianca: true,
+  },
+  "erro": {
+    rotulo: "Erro",
+    icone: "informacao",
+    titulo: "Não foi possível analisar",
+    semConfianca: true,
   },
 };
 
-// Elementos da página
-const status = document.getElementById("status");
-const resultado = document.getElementById("resultado");
-const resultadoIcone = document.getElementById("resultado-icone");
-const resultadoRotulo = document.getElementById("resultado-rotulo");
-const resultadoExplicacao = document.getElementById("resultado-explicacao");
-const confianca = document.getElementById("confianca");
-const probFalsa = document.getElementById("prob-falsa");
-const aviso = document.getElementById("aviso");
-const formulario = document.getElementById("formulario");
-const caixaTexto = document.getElementById("texto");
-const contador = document.getElementById("contador");
-const botao = document.getElementById("botao");
+/* Ícones disponíveis para os sinais (arquivos da pasta icones/). */
+const ICONES_SINAIS = [
+  "megafone", "usuario-ausente", "historico", "link",
+  "busca", "documento", "usuario", "check-circulo",
+];
 
-function contarPalavras(texto) {
-  return texto.trim().split(/\s+/).filter(Boolean).length;
+const $ = (id) => document.getElementById(id);
+
+// Guarda o que foi lido da aba e a última resposta, para os botões usarem
+const pagina = { url: "", titulo: "", texto: "" };
+let ultimoResultado = null;
+
+/**
+ * Atualiza o popup com um resultado.
+ * @param {{status: string, confianca: number|null, url: string,
+ *          sinais: {icone: string, texto: string}[],
+ *          titulo?: string, detalhe?: string}} resultado
+ *   status: "falso" | "suspeito" | "nao-verificado" | "confiavel" | "carregando" | "erro"
+ *   confianca: de 0 a 100, ou null quando não houver
+ *   titulo e detalhe: textos próprios (usados nos erros)
+ */
+function renderizar(resultado) {
+  const status = STATUS[resultado.status] ? resultado.status : "erro";
+  const config = STATUS[status];
+
+  $("popup").dataset.status = status;
+
+  // URL: textContent evita que um texto da página vire código
+  const url = resultado.url || "";
+  $("url-pagina").textContent = url;
+  $("url-pagina").title = url;
+
+  // Selo e título
+  const iconeStatus = $("icone-status");
+  iconeStatus.className = config.icone ? `icone icone-14 icone-${config.icone}` : "icone icone-14";
+  iconeStatus.hidden = !config.icone;
+  $("rotulo-status").textContent = config.rotulo;
+  $("titulo-veredito").textContent = resultado.titulo || config.titulo;
+
+  const detalhe = $("detalhe-veredito");
+  detalhe.textContent = resultado.detalhe || "";
+  detalhe.hidden = !resultado.detalhe;
+
+  // Confiança e barra
+  const temConfianca = typeof resultado.confianca === "number" && !config.semConfianca;
+  const barra = $("barra");
+  if (temConfianca) {
+    const pct = Math.round(Math.min(100, Math.max(0, resultado.confianca)));
+    $("texto-confianca").textContent = `Confiança ${pct}%`;
+    barra.hidden = false;
+    barra.setAttribute("aria-valuenow", String(pct));
+    $("barra-preenchimento").style.setProperty("--confianca", `${pct}%`);
+  } else {
+    $("texto-confianca").textContent = config.semConfianca ? "" : "Confiança indisponível";
+    barra.hidden = true;
+  }
+
+  // Botões: só aparecem quando há um resultado do modelo
+  $("acoes").hidden = !config.botaoPrincipal;
+  if (config.botaoPrincipal) {
+    $("botao-principal").textContent = config.botaoPrincipal;
+  }
+
+  // Lista de sinais (a API atual não devolve sinais, então a seção fica escondida)
+  const itens = (resultado.sinais || []).map((sinal) => {
+    const li = document.createElement("li");
+    li.className = "sinal";
+
+    const icone = document.createElement("span");
+    const nomeIcone = ICONES_SINAIS.includes(sinal.icone) ? sinal.icone : "documento";
+    icone.className = `icone icone-16 icone-${nomeIcone}`;
+    icone.setAttribute("aria-hidden", "true");
+
+    const texto = document.createElement("span");
+    texto.textContent = String(sinal.texto ?? "");
+
+    li.append(icone, texto);
+    return li;
+  });
+  $("lista-sinais").replaceChildren(...itens);
+  $("secao-sinais").hidden = itens.length === 0;
 }
 
-function emPorcentagem(valor) {
-  return `${Math.round(valor * 100)}%`;
+/**
+ * Converte a resposta da API para o formato de renderizar().
+ * A API devolve:
+ *   classification: "falsa" | "verdadeira" | "nao_verificado"
+ *   confidence: de 0 a 1 (probabilidade da classe mais provável)
+ *   fake_probability: de 0 a 1
+ *   disclaimer: aviso sobre os limites do modelo
+ * Devolve null se a resposta não tiver esse formato.
+ */
+function adaptarRespostaApi(resposta, url) {
+  const mapaClassificacao = {
+    falsa: "falso",
+    verdadeira: "confiavel",
+    nao_verificado: "nao-verificado",
+  };
+
+  const status = mapaClassificacao[resposta && resposta.classification];
+  if (!status || typeof resposta.confidence !== "number") {
+    return null;
+  }
+
+  return {
+    status,
+    confianca: resposta.confidence * 100, // a API manda de 0 a 1; o popup mostra de 0 a 100
+    probabilidadeFalsa: typeof resposta.fake_probability === "number" ? resposta.fake_probability * 100 : null,
+    url,
+    sinais: [], // a API não devolve sinais
+  };
 }
 
-function atualizarContador() {
-  const quantidade = contarPalavras(caixaTexto.value);
-  contador.textContent = quantidade === 1 ? "1 palavra" : `${quantidade} palavras`;
+/* Tema: segue o claro ou escuro do sistema. */
+function aplicarTema() {
+  const escuro = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.dataset.tema = escuro ? "escuro" : "claro";
 }
 
-function mostrarStatus(mensagem, tipo = "info") {
-  status.textContent = mensagem;
-  status.dataset.tipo = tipo;
-}
+/* ---------- Leitura da página ---------- */
 
-// Lê o texto selecionado na aba atual.
-// A permissão "activeTab" só vale depois que a usuária clica no ícone (ou usa o atalho).
-async function lerTextoSelecionado() {
-  try {
-    const [aba] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!aba || aba.id === undefined) {
-      return "";
+/**
+ * Roda DENTRO da página da notícia, por isso não usa nada de fora desta função.
+ * Devolve o texto selecionado, o título e os parágrafos do corpo da notícia.
+ */
+function extrairDaPagina() {
+  const limpar = (texto) => (texto || "").replace(/\s+/g, " ").trim();
+  const contarPalavras = (texto) => texto.split(" ").filter(Boolean).length;
+  const lerMeta = (seletor) => {
+    const elemento = document.querySelector(seletor);
+    return elemento ? limpar(elemento.getAttribute("content")) : "";
+  };
+
+  const selecao = window.getSelection().toString().trim();
+
+  const h1 = document.querySelector("h1");
+  const titulo = lerMeta('meta[property="og:title"]') || (h1 ? limpar(h1.innerText) : "") || limpar(document.title);
+  // Muitos sites colocam o subtítulo da notícia na descrição da página
+  const descricao = lerMeta('meta[property="og:description"]') || lerMeta('meta[name="description"]');
+
+  // Parágrafos com pelo menos 8 palavras: pula legendas, créditos e links soltos.
+  // O título e o subtítulo ficam de fora, porque o modelo foi treinado só com o corpo.
+  const paragrafosDe = (raiz) => Array.from(raiz.querySelectorAll("p"))
+    .map((p) => limpar(p.innerText))
+    .filter((texto) => contarPalavras(texto) >= 8 && texto !== titulo && texto !== descricao);
+  const totalDePalavras = (lista) => contarPalavras(lista.join(" "));
+
+  // Procura o <article> com mais texto (páginas costumam ter outros, como "leia também")
+  let paragrafos = [];
+  for (const artigo of document.querySelectorAll("article")) {
+    const candidatos = paragrafosDe(artigo);
+    if (totalDePalavras(candidatos) > totalDePalavras(paragrafos)) {
+      paragrafos = candidatos;
     }
+  }
+  // Sem <article> com texto suficiente: usa o <main> ou a página inteira
+  if (totalDePalavras(paragrafos) < 20) {
+    paragrafos = paragrafosDe(document.querySelector("main") || document.body);
+  }
+
+  return { selecao, titulo, paragrafos };
+}
+
+/* Lê a aba ativa. A permissão "activeTab" só vale depois do clique no ícone (ou do atalho). */
+async function lerAbaAtual() {
+  const [aba] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!aba || aba.id === undefined) {
+    return null;
+  }
+
+  let conteudo = null;
+  try {
     const [execucao] = await chrome.scripting.executeScript({
       target: { tabId: aba.id },
-      func: () => window.getSelection().toString(),
+      func: extrairDaPagina,
     });
-    return (execucao && execucao.result ? execucao.result : "").trim();
+    conteudo = execucao ? execucao.result : null;
   } catch (erro) {
-    // Algumas páginas não deixam extensões lerem o conteúdo (ex.: páginas internas do navegador e PDFs)
-    return "";
+    // Páginas internas do navegador, a loja de extensões e alguns PDFs não deixam extensões lerem o conteúdo
+    conteudo = null;
   }
+  return { aba, conteudo };
 }
 
-// Coloca a resposta da API na tela. Usa textContent (e não innerHTML) para nunca
-// interpretar o conteúdo como código.
-function mostrarResultado(dados) {
-  const info = RESULTADOS[dados.classification];
-  if (!info) {
-    mostrarStatus("A API devolveu uma resposta inesperada.", "erro");
-    return;
+/* Usa a seleção, se houver; se não, junta os parágrafos até o limite da API. */
+function escolherTexto(conteudo) {
+  if (conteudo.selecao) {
+    return conteudo.selecao;
   }
-
-  resultado.className = `resultado ${info.classe}`;
-  resultadoIcone.textContent = info.icone;
-  resultadoRotulo.textContent = info.rotulo;
-  resultadoExplicacao.textContent = info.explicacao;
-  confianca.textContent = emPorcentagem(dados.confidence);
-  probFalsa.textContent = emPorcentagem(dados.fake_probability);
-  aviso.textContent = dados.disclaimer;
-  resultado.hidden = false;
-
-  // Frase para o leitor de tela anunciar (fica escondida visualmente, pois o cartão já mostra tudo)
-  mostrarStatus(`Resultado: ${info.rotulo}. Confiança do modelo: ${emPorcentagem(dados.confidence)}.`, "sucesso");
-  // Leva o foco ao resultado, para quem usa teclado ou leitor de tela
-  resultado.focus();
+  let texto = "";
+  for (const paragrafo of conteudo.paragrafos) {
+    const proximo = texto ? `${texto}\n\n${paragrafo}` : paragrafo;
+    if (proximo.length > MAXIMO_CARACTERES) {
+      break;
+    }
+    texto = proximo;
+  }
+  return texto;
 }
 
-async function analisar(texto) {
-  resultado.hidden = true;
-
-  const quantidade = contarPalavras(texto);
-  if (quantidade < MINIMO_PALAVRAS) {
-    mostrarStatus(
-      `O texto tem ${quantidade} ${quantidade === 1 ? "palavra" : "palavras"}. Selecione ou cole pelo menos ${MINIMO_PALAVRAS}.`,
-      "erro"
-    );
-    caixaTexto.focus();
-    return;
+/* Mostra o endereço sem "https://" (ex.: exemplo.com.br/noticia/abc). */
+function enderecoParaExibir(endereco) {
+  try {
+    const url = new URL(endereco);
+    if (url.protocol === "http:" || url.protocol === "https:") {
+      return url.host + (url.pathname === "/" ? "" : url.pathname);
+    }
+  } catch (erro) {
+    // endereço vazio ou estranho: mostra como veio
   }
+  return endereco || "";
+}
 
-  botao.disabled = true;
-  botao.textContent = "Analisando...";
-  mostrarStatus("Analisando o texto...");
+/* ---------- Chamada à API ---------- */
 
+/**
+ * Envia o texto para a API.
+ * Devolve { dados } quando dá certo, ou { erro: { titulo, detalhe } } quando falha.
+ */
+async function chamarApi(texto) {
   const controle = new AbortController();
   const cronometro = setTimeout(() => controle.abort(), TEMPO_LIMITE_MS);
 
@@ -142,55 +309,122 @@ async function analisar(texto) {
 
     if (!resposta.ok) {
       // A API sempre manda o motivo do erro como frase em "detail"
-      const motivo = typeof dados.detail === "string" ? dados.detail : `A API respondeu com erro ${resposta.status}.`;
-      mostrarStatus(motivo, "erro");
-      return;
+      const motivo = typeof dados.detail === "string" ? dados.detail : `A API respondeu com o erro ${resposta.status}.`;
+      return { erro: { titulo: "Não foi possível analisar o texto", detalhe: motivo } };
     }
-    mostrarResultado(dados);
+    return { dados };
   } catch (erro) {
-    mostrarStatus(
-      "Não foi possível falar com a API local. Confira se ela está ligada: " +
-        "uvicorn api.main:app --host 127.0.0.1 --port 8000",
-      "erro"
-    );
+    return {
+      erro: {
+        titulo: "A API local não respondeu",
+        detalhe: "Confira se ela está ligada: uvicorn api.main:app --host 127.0.0.1 --port 8000",
+      },
+    };
   } finally {
     clearTimeout(cronometro);
-    botao.disabled = false;
-    botao.textContent = "Analisar";
-    // O botão perde o foco enquanto fica desativado; devolve o foco a ele se ninguém mais o recebeu
-    if (document.activeElement === document.body) {
-      botao.focus();
-    }
   }
 }
 
-// Eventos do formulário
-formulario.addEventListener("submit", (evento) => {
-  evento.preventDefault();
-  analisar(caixaTexto.value);
-});
+/* ---------- Ações dos botões ---------- */
 
-caixaTexto.addEventListener("input", atualizarContador);
+/* "Ver checagens": busca o título da notícia só nos sites de checagem, numa aba nova. */
+function aoClicarPrincipal() {
+  const base = pagina.titulo || pagina.texto;
+  const palavras = base.split(/\s+/).filter(Boolean).slice(0, PALAVRAS_NA_BUSCA).join(" ");
+  const sites = SITES_DE_CHECAGEM.map((site) => `site:${site}`).join(" OR ");
+  const parametros = new URLSearchParams({ q: `${palavras} (${sites})` });
+  chrome.tabs.create({ url: `https://www.google.com/search?${parametros}` });
+}
 
-caixaTexto.addEventListener("keydown", (evento) => {
-  if (evento.key === "Enter" && (evento.ctrlKey || evento.metaKey)) {
-    evento.preventDefault();
-    formulario.requestSubmit();
+/* "Reportar erro": abre uma issue no GitHub já preenchida; a pessoa revisa antes de enviar. */
+function aoClicarReportar() {
+  if (!ENDERECO_REPOSITORIO || !ultimoResultado) {
+    return;
   }
-});
+  const rotulo = STATUS[ultimoResultado.status].rotulo;
+  const linhas = [
+    "Relato enviado pela extensão Verificador de notícias.",
+    "",
+    `Página: ${pagina.url}`,
+    `Resultado do modelo: ${rotulo}`,
+    `Confiança: ${Math.round(ultimoResultado.confianca)}%`,
+  ];
+  if (ultimoResultado.probabilidadeFalsa !== null) {
+    linhas.push(`Probabilidade de ser falsa: ${Math.round(ultimoResultado.probabilidadeFalsa)}%`);
+  }
+  linhas.push("", "O que está errado (descreva aqui):", "");
 
-// Ao abrir o popup: pega a seleção e já analisa
+  const parametros = new URLSearchParams({
+    title: `Resultado possivelmente errado: ${rotulo}`,
+    body: linhas.join("\n"),
+  });
+  chrome.tabs.create({ url: `${ENDERECO_REPOSITORIO}/issues/new?${parametros}` });
+}
+
+/* ---------- Início ---------- */
 async function iniciar() {
-  const selecionado = await lerTextoSelecionado();
-  caixaTexto.value = selecionado;
-  atualizarContador();
+  aplicarTema();
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", aplicarTema);
 
-  if (selecionado) {
-    await analisar(selecionado);
-  } else {
-    mostrarStatus("Nenhum texto selecionado. Selecione um trecho na página ou cole o texto abaixo.");
-    caixaTexto.focus();
+  $("botao-principal").addEventListener("click", aoClicarPrincipal);
+  $("botao-reportar").addEventListener("click", aoClicarReportar);
+  $("botao-reportar").hidden = !ENDERECO_REPOSITORIO;
+
+  renderizar({ status: "carregando", url: "", sinais: [] });
+
+  // 1. Lê a aba
+  const leitura = await lerAbaAtual();
+  if (!leitura) {
+    renderizar({ status: "erro", url: "", titulo: "Não encontrei a aba atual", detalhe: "Feche o popup e clique no ícone de novo." });
+    return;
   }
+  pagina.url = leitura.aba.url || "";
+  const enderecoExibido = enderecoParaExibir(pagina.url);
+
+  if (!leitura.conteudo) {
+    renderizar({
+      status: "erro",
+      url: enderecoExibido,
+      titulo: "Não foi possível ler esta página",
+      detalhe: "O navegador não deixa extensões lerem páginas internas, a loja de extensões e alguns PDFs. Abra a notícia num site comum.",
+    });
+    return;
+  }
+
+  pagina.titulo = leitura.conteudo.titulo || leitura.aba.title || "";
+  pagina.texto = escolherTexto(leitura.conteudo);
+
+  if (!pagina.texto) {
+    renderizar({
+      status: "erro",
+      url: enderecoExibido,
+      titulo: "Não encontrei o texto da notícia",
+      detalhe: "Selecione pelo menos 20 palavras do corpo da notícia, sem o título, e clique no ícone de novo.",
+    });
+    return;
+  }
+
+  // 2. Chama a API
+  renderizar({ status: "carregando", url: enderecoExibido, titulo: "Analisando o texto", sinais: [] });
+  const { dados, erro } = await chamarApi(pagina.texto);
+  if (erro) {
+    renderizar({ status: "erro", url: enderecoExibido, titulo: erro.titulo, detalhe: erro.detalhe });
+    return;
+  }
+
+  // 3. Mostra o resultado
+  const resultado = adaptarRespostaApi(dados, enderecoExibido);
+  if (!resultado) {
+    renderizar({
+      status: "erro",
+      url: enderecoExibido,
+      titulo: "A API devolveu uma resposta inesperada",
+      detalhe: "Confira se a API e a extensão são da mesma versão do projeto.",
+    });
+    return;
+  }
+  ultimoResultado = resultado;
+  renderizar(resultado);
 }
 
-iniciar();
+document.addEventListener("DOMContentLoaded", iniciar);
