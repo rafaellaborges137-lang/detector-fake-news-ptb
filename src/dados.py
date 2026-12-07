@@ -101,6 +101,11 @@ def ler_metadados(caminho):
     if not caminho.exists():
         return {"link": None, "categoria": None, "ano": None}
     linhas = ler_texto(caminho).split("\n")
+    if len(linhas) < 4:
+        raise ValueError(
+            f"Arquivo de metadados incompleto: {caminho}. "
+            "Apague a pasta dados/Fake.br-Corpus e rode de novo: python scripts/baixar_dados.py"
+        )
     # As datas aparecem em formatos diferentes ("2017-11-30" e "12/1/2018"),
     # então guardamos só o ano, que é o único pedaço sem ambiguidade.
     # Algumas datas do corpus têm erro (ex.: "14/12/0201"): nesses casos o ano fica vazio.

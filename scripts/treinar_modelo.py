@@ -73,8 +73,13 @@ def main():
             "Na validação, o modelo só responde nas faixas de confiança (de 0,1 em 0,1) "
             f"com pelo menos {ACURACIA_MINIMA_POR_FAIXA:.0%} de acerto; abaixo do limiar, 'nao_verificado'."
         ),
+        # Faixa sem nenhum texto fica com acurácia null (o JSON não aceita NaN)
         "acuracia_por_faixa_na_validacao": [
-            {"faixa": linha["faixa"], "textos": int(linha["textos"]), "acuracia": round(float(linha["acurácia"]), 4)}
+            {
+                "faixa": linha["faixa"],
+                "textos": int(linha["textos"]),
+                "acuracia": round(float(linha["acurácia"]), 4) if linha["textos"] > 0 else None,
+            }
             for _, linha in faixas_validacao.iterrows()
         ],
         "classe_positiva": "falsa",

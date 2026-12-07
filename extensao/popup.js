@@ -23,6 +23,7 @@ const MINIMO_PALAVRAS = 20;         // o mesmo mínimo da API
 // vezes do que a notícia inteira.
 const PALAVRAS_TRECHO_CURTO = 100;
 const PALAVRAS_NA_BUSCA = 12;       // quantas palavras do título vão para a busca de checagens
+const MINIMO_PALAVRAS_CABECALHO = 4; // cabeçalhos mais curtos (ex.: nome do site) não são tirados da seleção
 
 // Endereço do repositório do projeto no GitHub, usado pelo botão "Reportar erro".
 // Enquanto estiver vazio, o botão fica escondido.
@@ -186,10 +187,22 @@ function adaptarRespostaApi(resposta, url) {
     return null;
   }
 
+  let confianca = resposta.confidence * 100; // a API manda de 0 a 1; o popup mostra de 0 a 100
+  let probabilidadeFalsa = typeof resposta.fake_probability === "number" ? resposta.fake_probability * 100 : null;
+
+  // "Não verificado" quer dizer confiança abaixo do limiar (80%). Arredondar 79,96%
+  // daria "80%", então aqui os valores são arredondados para baixo
+  if (status === "nao-verificado") {
+    confianca = Math.floor(confianca);
+    if (probabilidadeFalsa !== null) {
+      probabilidadeFalsa = probabilidadeFalsa >= 50 ? confianca : 100 - confianca;
+    }
+  }
+
   return {
     status,
-    confianca: resposta.confidence * 100, // a API manda de 0 a 1; o popup mostra de 0 a 100
-    probabilidadeFalsa: typeof resposta.fake_probability === "number" ? resposta.fake_probability * 100 : null,
+    confianca,
+    probabilidadeFalsa,
     url,
     sinais: [], // a API não devolve sinais; o popup preenche com montarDetalhes()
   };
@@ -240,6 +253,14 @@ function extrairDaPagina() {
     "[class*='comment']", "[class*='coment']",
   ].join(", ");
 
+  // O parágrafo está dentro de uma dessas partes? Só contam as partes que ficam
+  // DENTRO da raiz (o <article>, o <main> ou o <body>): uma classe como
+  // "has-comments" no <body> ou no próprio <article> não pode esconder a notícia inteira.
+  const estaForaDoCorpo = (p, raiz) => {
+    const parte = p.closest(FORA_DO_CORPO);
+    return parte !== null && parte !== raiz && raiz.contains(parte);
+  };
+
   // Parágrafo que é quase todo link costuma ser título de outra notícia
   const quaseTodoLink = (p) => {
     const total = limpar(p.innerText).length;
@@ -262,7 +283,7 @@ function extrairDaPagina() {
 
   // Parágrafos com um mínimo de palavras: pula legendas, créditos e links soltos
   const paragrafosDe = (raiz, minimoDePalavras) => Array.from(raiz.querySelectorAll("p"))
-    .filter((p) => !p.closest(FORA_DO_CORPO) && !quaseTodoLink(p))
+    .filter((p) => !estaForaDoCorpo(p, raiz) && !quaseTodoLink(p))
     .map((p) => limpar(p.innerText))
     .filter((texto) => contarPalavras(texto) >= minimoDePalavras && !cabecalhos.includes(texto) && !AVISO_DO_SITE.test(texto));
   const totalDePalavras = (lista) => contarPalavras(lista.join(" "));
@@ -315,10 +336,23 @@ function tirarCabecalhos(selecao, cabecalhos) {
   let texto = selecao.replace(/\s+/g, " ").trim();
   let tirou = false;
   for (const cabecalho of cabecalhos) {
-    if (texto.includes(cabecalho)) {
-      texto = texto.replace(cabecalho, " ");
-      tirou = true;
+    // Cabeçalhos muito curtos costumam ser o nome ou a logo do site (ex.: "G1"),
+    // que também aparece no meio do texto da notícia: esses ficam
+    if (contarPalavras(cabecalho) < MINIMO_PALAVRAS_CABECALHO) {
+      continue;
     }
+    const posicao = texto.indexOf(cabecalho);
+    if (posicao === -1) {
+      continue;
+    }
+    // Só tira se for o cabeçalho inteiro, e não o pedaço de uma palavra maior
+    const letraAntes = /[\p{L}\p{N}]/u.test(texto.charAt(posicao - 1));
+    const letraDepois = /[\p{L}\p{N}]/u.test(texto.charAt(posicao + cabecalho.length));
+    if (letraAntes || letraDepois) {
+      continue;
+    }
+    texto = `${texto.slice(0, posicao)} ${texto.slice(posicao + cabecalho.length)}`;
+    tirou = true;
   }
   // Limpa os espaços e a pontuação que sobram no começo
   texto = texto.replace(/\s+/g, " ").replace(/^[\s.!?…:;,]+/, "").trim();
@@ -340,6 +374,10 @@ function escolherTexto(conteudo) {
   for (const paragrafo of conteudo.paragrafos) {
     const proximo = texto ? `${texto}\n\n${paragrafo}` : paragrafo;
     if (proximo.length > MAXIMO_CARACTERES) {
+      // Se nem o primeiro parágrafo cabe, usa o começo dele, cortado no fim de uma palavra
+      if (!texto) {
+        texto = paragrafo.slice(0, MAXIMO_CARACTERES).replace(/\s+\S*$/, "");
+      }
       break;
     }
     texto = proximo;

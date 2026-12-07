@@ -274,7 +274,7 @@ Com o ambiente virtual ativado, na raiz do projeto:
 python -m pytest
 ```
 
-São 53 testes rápidos: validação do texto, regras de classificação (limiar de confiança e probabilidades entre 1% e 99%), mensagens de erro, limite de tamanho e CORS da API. A maioria usa um modelo falso, então roda mesmo sem o modelo treinado. Os testes com o modelo real são pulados se `modelos/modelo_final.joblib` não existir.
+São 60 testes rápidos: validação do texto, regras de classificação (limiar de confiança e probabilidades entre 1% e 99%), mensagens de erro, limite de tamanho e CORS da API, além da escolha do limiar e da leitura dos metadados do corpus. A maioria usa um modelo falso, então roda mesmo sem o modelo treinado. Os testes com o modelo real são pulados se `modelos/modelo_final.joblib` não existir.
 
 Um teste extra refaz a divisão dos dados e confere se o modelo salvo reproduz as métricas gravadas em `modelos/modelo_final.json`. Ele lê o corpus inteiro e pode levar alguns minutos, por isso fica fora da rodada normal:
 

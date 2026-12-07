@@ -128,7 +128,9 @@ def escolher_limiar(tabela_faixas, acuracia_minima=ACURACIA_MINIMA_POR_FAIXA):
     """
     limiar = None
     for _, faixa in tabela_faixas.sort_values("início", ascending=False).iterrows():
-        if not faixa["acurácia"] >= acuracia_minima:
+        if faixa["textos"] == 0:
+            continue  # faixa vazia: não dá para medir o acerto, então ela não decide nada
+        if faixa["acurácia"] < acuracia_minima:
             break
         limiar = float(faixa["início"])
     if limiar is None:

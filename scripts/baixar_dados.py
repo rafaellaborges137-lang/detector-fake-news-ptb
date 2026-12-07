@@ -29,6 +29,18 @@ PASTA_CORPUS = PASTA_DADOS / "Fake.br-Corpus"
 # Nome da pasta que vem dentro do zip do GitHub
 PREFIXO_NO_ZIP = "Fake.br-Corpus-master/"
 
+# Pastas usadas pelo projeto e quantos arquivos cada uma tem no corpus original
+# (3.600 notícias falsas e 3.600 verdadeiras)
+PASTAS_CONFERIDAS = [
+    "full_texts/fake",
+    "full_texts/true",
+    "full_texts/fake-meta-information",
+    "full_texts/true-meta-information",
+    "size_normalized_texts/fake",
+    "size_normalized_texts/true",
+]
+ARQUIVOS_POR_PASTA = 3600
+
 
 def baixar_zip(url):
     """Baixa o arquivo zip e devolve os bytes em memória."""
@@ -65,20 +77,30 @@ def contar_txt(pasta):
     return len(list(pasta.glob("*.txt")))
 
 
+def corpus_completo():
+    """Diz se todas as pastas usadas pelo projeto têm os 3.600 arquivos esperados."""
+    return all(contar_txt(PASTA_CORPUS / pasta) == ARQUIVOS_POR_PASTA for pasta in PASTAS_CONFERIDAS)
+
+
 def main():
-    if PASTA_CORPUS.exists():
+    if corpus_completo():
         print(f"O corpus já existe em {PASTA_CORPUS}. Apague a pasta se quiser baixar de novo.")
+    elif PASTA_CORPUS.exists():
+        # Pasta pela metade (download ou extração interrompidos): não usa e não apaga sozinho
+        raise SystemExit(
+            f"A pasta {PASTA_CORPUS} está incompleta. Apague essa pasta e rode o script de novo."
+        )
     else:
         conteudo = baixar_zip(URL_CORPUS)
         PASTA_CORPUS.mkdir(parents=True, exist_ok=True)
         extrair_zip(conteudo, PASTA_CORPUS)
         print(f"Corpus extraído em {PASTA_CORPUS}")
 
-    # Conferência rápida: o corpus tem 3.600 notícias falsas e 3.600 verdadeiras
-    for versao in ["full_texts", "size_normalized_texts"]:
-        for classe in ["fake", "true"]:
-            pasta = PASTA_CORPUS / versao / classe
-            print(f"{versao}/{classe}: {contar_txt(pasta)} arquivos")
+    # Conferência: cada pasta deve ter 3.600 arquivos (uma notícia por arquivo)
+    for pasta in PASTAS_CONFERIDAS:
+        print(f"{pasta}: {contar_txt(PASTA_CORPUS / pasta)} arquivos")
+    if not corpus_completo():
+        raise SystemExit("O corpus ficou incompleto. Apague a pasta dados/Fake.br-Corpus e rode o script de novo.")
 
 
 if __name__ == "__main__":
