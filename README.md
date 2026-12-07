@@ -29,6 +29,20 @@ Este projeto usa o [Fake.br Corpus](https://github.com/roneysco/Fake.br-Corpus).
 python scripts/baixar_dados.py
 ```
 
+## Como rodar (provisório)
+
+No Windows (PowerShell), na raiz do projeto:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python scripts/baixar_dados.py
+jupyter notebook notebooks
+```
+
+Ative o ambiente virtual antes de abrir o Jupyter. Sem isso, o Jupyter pode usar o Python do sistema, com outras versões das bibliotecas.
+
 ## Origem
 
 Este projeto nasceu no desafio em grupo de Fake News (Grupo 2) da Residência em IA. Esta é uma versão individual: do trabalho em grupo, foi reaproveitado apenas o modelo Naive Bayes calibrado desenvolvido pela autora.
