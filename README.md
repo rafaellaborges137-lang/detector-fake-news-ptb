@@ -61,6 +61,10 @@ Para instalar a extensão (com a API ligada):
 
 O botão **Ver checagens** abre uma busca do Google pelo título da notícia em agências de checagem: Agência Lupa, Aos Fatos, Estadão Verifica, Fato ou Fake (g1), UOL Confere e Projeto Comprova.
 
+Se o trecho selecionado incluir o título ou o subtítulo da notícia, a extensão tira os dois antes da análise, porque o modelo foi treinado só com o corpo das notícias. A lista **Detalhes da análise** mostra o que foi analisado, quantas palavras, a probabilidade de ser falsa e o período das notícias de treino.
+
+A extensão usa a fonte [Inter](https://github.com/rsms/inter), distribuída sob a SIL Open Font License 1.1 (licença em `extensao/fontes/LICENSE-Inter.txt`).
+
 Ative o ambiente virtual antes de abrir o Jupyter. Sem isso, o Jupyter pode usar o Python do sistema, com outras versões das bibliotecas.
 
 ## Origem

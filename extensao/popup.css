@@ -86,6 +86,23 @@
   --status-trilha: #24452A; --status-icone: #4ADE80;
 }
 
+/* ---------- Fonte Inter (a do Figma), guardada dentro da extensão ----------
+   Licença SIL Open Font License 1.1: veja fontes/LICENSE-Inter.txt */
+@font-face {
+  font-family: "Inter";
+  src: url("fontes/Inter-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("fontes/Inter-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: block;
+}
+
 /* ---------- Base ---------- */
 * { box-sizing: border-box; }
 

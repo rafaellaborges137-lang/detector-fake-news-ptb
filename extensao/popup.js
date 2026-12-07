@@ -4,8 +4,10 @@
    1. Ao abrir, lê a aba atual: endereço, título da notícia, texto
       selecionado e parágrafos do corpo.
    2. Envia o texto para a API local (POST /analisar). Se houver
-      texto selecionado, ele é usado; se não, os parágrafos da página.
-   3. Passa a resposta por adaptarRespostaApi() e depois por renderizar().
+      texto selecionado, ele é usado (sem o título e o subtítulo);
+      se não, os parágrafos da página.
+   3. Passa a resposta por adaptarRespostaApi() e depois por renderizar(),
+      com a lista "Detalhes da análise" montada por montarDetalhes().
 
    A API precisa estar ligada no computador:
        uvicorn api.main:app --host 127.0.0.1 --port 8000
@@ -15,6 +17,7 @@
 const ENDERECO_API = "http://127.0.0.1:8000";
 const TEMPO_LIMITE_MS = 15000;      // desiste se a API não responder em 15 segundos
 const MAXIMO_CARACTERES = 50000;    // o mesmo limite da API
+const MINIMO_PALAVRAS = 20;         // o mesmo mínimo da API
 const PALAVRAS_NA_BUSCA = 12;       // quantas palavras do título vão para a busca de checagens
 
 // Endereço do repositório do projeto no GitHub, usado pelo botão "Reportar erro".
@@ -75,7 +78,7 @@ const STATUS = {
   },
 };
 
-/* Ícones disponíveis para os sinais (arquivos da pasta icones/). */
+/* Ícones disponíveis para a lista de detalhes (arquivos da pasta icones/). */
 const ICONES_SINAIS = [
   "megafone", "usuario-ausente", "historico", "link",
   "busca", "documento", "usuario", "check-circulo",
@@ -138,7 +141,7 @@ function renderizar(resultado) {
     $("botao-principal").textContent = config.botaoPrincipal;
   }
 
-  // Lista de sinais (a API atual não devolve sinais, então a seção fica escondida)
+  // Lista "Detalhes da análise" (usa o visual dos "sinais" do Figma); some quando está vazia
   const itens = (resultado.sinais || []).map((sinal) => {
     const li = document.createElement("li");
     li.className = "sinal";
@@ -184,7 +187,7 @@ function adaptarRespostaApi(resposta, url) {
     confianca: resposta.confidence * 100, // a API manda de 0 a 1; o popup mostra de 0 a 100
     probabilidadeFalsa: typeof resposta.fake_probability === "number" ? resposta.fake_probability * 100 : null,
     url,
-    sinais: [], // a API não devolve sinais
+    sinais: [], // a API não devolve sinais; o popup preenche com montarDetalhes()
   };
 }
 
@@ -211,15 +214,23 @@ function extrairDaPagina() {
   const selecao = window.getSelection().toString().trim();
 
   const h1 = document.querySelector("h1");
-  const titulo = lerMeta('meta[property="og:title"]') || (h1 ? limpar(h1.innerText) : "") || limpar(document.title);
-  // Muitos sites colocam o subtítulo da notícia na descrição da página
-  const descricao = lerMeta('meta[property="og:description"]') || lerMeta('meta[name="description"]');
+  const tituloH1 = h1 ? limpar(h1.innerText) : "";
+  const titulo = tituloH1 || lerMeta('meta[property="og:title"]') || limpar(document.title);
 
-  // Parágrafos com pelo menos 8 palavras: pula legendas, créditos e links soltos.
-  // O título e o subtítulo ficam de fora, porque o modelo foi treinado só com o corpo.
+  // Título e subtítulo da notícia, em todas as formas que a página oferece
+  // (muitos sites colocam o subtítulo na descrição da página).
+  // Eles ficam fora da análise, porque o modelo foi treinado só com o corpo.
+  const cabecalhos = [
+    tituloH1,
+    lerMeta('meta[property="og:title"]'),
+    lerMeta('meta[property="og:description"]'),
+    lerMeta('meta[name="description"]'),
+  ].filter((texto, posicao, lista) => texto && lista.indexOf(texto) === posicao);
+
+  // Parágrafos com pelo menos 8 palavras: pula legendas, créditos e links soltos
   const paragrafosDe = (raiz) => Array.from(raiz.querySelectorAll("p"))
     .map((p) => limpar(p.innerText))
-    .filter((texto) => contarPalavras(texto) >= 8 && texto !== titulo && texto !== descricao);
+    .filter((texto) => contarPalavras(texto) >= 8 && !cabecalhos.includes(texto));
   const totalDePalavras = (lista) => contarPalavras(lista.join(" "));
 
   // Procura o <article> com mais texto (páginas costumam ter outros, como "leia também")
@@ -235,7 +246,7 @@ function extrairDaPagina() {
     paragrafos = paragrafosDe(document.querySelector("main") || document.body);
   }
 
-  return { selecao, titulo, paragrafos };
+  return { selecao, titulo, cabecalhos, paragrafos };
 }
 
 /* Lê a aba ativa. A permissão "activeTab" só vale depois do clique no ícone (ou do atalho). */
@@ -259,10 +270,35 @@ async function lerAbaAtual() {
   return { aba, conteudo };
 }
 
-/* Usa a seleção, se houver; se não, junta os parágrafos até o limite da API. */
+function contarPalavras(texto) {
+  return texto.split(/\s+/).filter(Boolean).length;
+}
+
+/* Tira da seleção o título e o subtítulo da notícia, se estiverem nela. */
+function tirarCabecalhos(selecao, cabecalhos) {
+  let texto = selecao.replace(/\s+/g, " ").trim();
+  let tirou = false;
+  for (const cabecalho of cabecalhos) {
+    if (texto.includes(cabecalho)) {
+      texto = texto.replace(cabecalho, " ");
+      tirou = true;
+    }
+  }
+  // Limpa os espaços e a pontuação que sobram no começo
+  texto = texto.replace(/\s+/g, " ").replace(/^[\s.!?…:;,]+/, "").trim();
+  return { texto, tirou };
+}
+
+/**
+ * Escolhe o texto que vai para o modelo.
+ * Usa a seleção (sem título e subtítulo), se houver; se não, junta os
+ * parágrafos da página até o limite da API.
+ * Devolve { texto, origem: "selecao" | "pagina", tirouCabecalho }.
+ */
 function escolherTexto(conteudo) {
   if (conteudo.selecao) {
-    return conteudo.selecao;
+    const { texto, tirou } = tirarCabecalhos(conteudo.selecao, conteudo.cabecalhos);
+    return { texto, origem: "selecao", tirouCabecalho: tirou };
   }
   let texto = "";
   for (const paragrafo of conteudo.paragrafos) {
@@ -272,7 +308,22 @@ function escolherTexto(conteudo) {
     }
     texto = proximo;
   }
-  return texto;
+  return { texto, origem: "pagina", tirouCabecalho: false };
+}
+
+/* Lista "Detalhes da análise": só informações reais sobre o texto e o modelo. */
+function montarDetalhes(escolha, resultado) {
+  const palavras = contarPalavras(escolha.texto).toLocaleString("pt-BR");
+  const origem = escolha.origem === "selecao" ? "Trecho selecionado" : "Texto da página";
+  // Os parágrafos da página nunca incluem o título; a seleção, só quando ele foi tirado
+  const semTitulo = escolha.origem === "pagina" || escolha.tirouCabecalho ? ", sem o título" : "";
+
+  const detalhes = [{ icone: "documento", texto: `${origem}${semTitulo}: ${palavras} palavras` }];
+  if (resultado.probabilidadeFalsa !== null) {
+    detalhes.push({ icone: "busca", texto: `Probabilidade de ser falsa: ${Math.round(resultado.probabilidadeFalsa)}%` });
+  }
+  detalhes.push({ icone: "historico", texto: "Treinado sobretudo com notícias de 2016 a 2018" });
+  return detalhes;
 }
 
 /* Mostra o endereço sem "https://" (ex.: exemplo.com.br/noticia/abc). */
@@ -392,7 +443,22 @@ async function iniciar() {
   }
 
   pagina.titulo = leitura.conteudo.titulo || leitura.aba.title || "";
-  pagina.texto = escolherTexto(leitura.conteudo);
+  const escolha = escolherTexto(leitura.conteudo);
+  pagina.texto = escolha.texto;
+
+  // A seleção era quase só o título e o subtítulo
+  const palavrasQueSobraram = contarPalavras(pagina.texto);
+  if (escolha.tirouCabecalho && palavrasQueSobraram < MINIMO_PALAVRAS) {
+    renderizar({
+      status: "erro",
+      url: enderecoExibido,
+      titulo: "Selecione o corpo da notícia",
+      detalhe: `Sem o título e o subtítulo, o trecho selecionado ficou com ${palavrasQueSobraram} ` +
+        `${palavrasQueSobraram === 1 ? "palavra" : "palavras"}, e o mínimo é ${MINIMO_PALAVRAS}. ` +
+        "Selecione alguns parágrafos do texto, ou clique no ícone sem selecionar nada para analisar a página inteira.",
+    });
+    return;
+  }
 
   if (!pagina.texto) {
     renderizar({
@@ -423,6 +489,7 @@ async function iniciar() {
     });
     return;
   }
+  resultado.sinais = montarDetalhes(escolha, resultado);
   ultimoResultado = resultado;
   renderizar(resultado);
 }
