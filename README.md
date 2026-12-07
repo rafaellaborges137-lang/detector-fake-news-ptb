@@ -53,13 +53,20 @@ flowchart LR
 | `notebooks/` | Exploração dos dados (01), comparação de modelos (02) e escolha do limiar (03). |
 | `tests/` | Testes automatizados com pytest. |
 
-O modelo e a API rodam no seu computador: o texto da notícia só é enviado para a API em `http://127.0.0.1:8000`. A única exceção é o botão **Ver checagens**, que, quando clicado, abre uma busca do Google com o título da notícia.
+O modelo e a API rodam no seu computador: o texto da notícia só é enviado para a API em `http://127.0.0.1:8000`. As exceções são dois botões, e só quando você clica neles: **Ver checagens** abre uma busca do Google com o título da notícia, e **Reportar erro** abre uma issue no GitHub com o endereço da página e o resultado.
 
 ## Como rodar (passo a passo)
 
 O projeto foi testado com **Python 3.11.9 no Windows 11** e no Google Chrome. Os comandos abaixo são para o PowerShell. No macOS ou no Linux, o projeto não foi testado; lá, a ativação do ambiente virtual seria `source .venv/bin/activate`.
 
-**1. Baixe o projeto.** No GitHub, use o botão **Code** (e depois **Download ZIP**, ou copie o endereço para o `git clone`). Abra o PowerShell na pasta do projeto.
+**1. Baixe o projeto** e entre na pasta dele:
+
+```powershell
+git clone https://github.com/rafaellaborges137-lang/detector-fake-news-ptb.git
+cd detector-fake-news-ptb
+```
+
+Sem o Git instalado, use o botão **Code** e depois **Download ZIP** no GitHub, extraia o zip e abra o PowerShell na pasta extraída.
 
 **2. Crie o ambiente virtual e instale as bibliotecas:**
 
@@ -117,6 +124,7 @@ Para conferir, abra http://127.0.0.1:8000/saude no navegador. A resposta deve co
 - **Detalhes da análise.** A lista mostra o que foi analisado (trecho selecionado ou texto da página), quantas palavras, a probabilidade de ser falsa e o período das notícias de treino.
 - **Trechos curtos.** Se um trecho selecionado com menos de 100 palavras der "Não verificado", o popup sugere analisar a notícia inteira, porque trechos curtos dão menos certeza (veja [Notícias reais](#notícias-reais-07122026)).
 - **Ver checagens.** O botão abre uma busca do Google pelo título da notícia em agências de checagem: Agência Lupa, Aos Fatos, Estadão Verifica, Fato ou Fake (g1), UOL Confere e Projeto Comprova.
+- **Reportar erro.** O botão abre uma [issue](https://github.com/rafaellaborges137-lang/detector-fake-news-ptb/issues) neste repositório já preenchida com o endereço da página, o resultado e a confiança. Nada é enviado sozinho: a issue só é criada se você revisar e clicar para enviar, com a sua conta do GitHub.
 - **Permissões.** A extensão só lê a aba quando você clica no ícone ou usa o atalho (permissões `activeTab` e `scripting`), e só pode enviar dados para a API local.
 - **Acessibilidade.** Tema claro e escuro automático, navegação por teclado e resultado anunciado para leitores de tela.
 

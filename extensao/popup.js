@@ -26,9 +26,8 @@ const PALAVRAS_NA_BUSCA = 12;       // quantas palavras do título vão para a b
 const MINIMO_PALAVRAS_CABECALHO = 4; // cabeçalhos mais curtos (ex.: nome do site) não são tirados da seleção
 
 // Endereço do repositório do projeto no GitHub, usado pelo botão "Reportar erro".
-// Enquanto estiver vazio, o botão fica escondido.
-// Exemplo: "https://github.com/seu-usuario/nome-do-repositorio"
-const ENDERECO_REPOSITORIO = "";
+// Se ficar vazio (""), o botão fica escondido.
+const ENDERECO_REPOSITORIO = "https://github.com/rafaellaborges137-lang/detector-fake-news-ptb";
 
 // Sites usados no botão "Ver checagens" (endereços conferidos em 07/12/2026)
 const SITES_DE_CHECAGEM = [

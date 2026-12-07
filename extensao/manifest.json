@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Detector de Fake News (PT-BR)",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Analisa o texto selecionado ou, sem seleção, os parágrafos da notícia, com um modelo local treinado no Fake.br Corpus. Reconhece padrões de escrita; não verifica fatos.",
   "action": {
     "default_popup": "popup.html",
