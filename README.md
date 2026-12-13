@@ -1,4 +1,10 @@
-# Detector de Fake News em Português
+<div align="center">
+
+<img src="imagens/banner.svg" width="100%" alt="Detector de Fake News em Português. Projeto de portfólio de Rafaella Borges, feito com Python, scikit-learn, FastAPI, uma extensão do Chrome e pytest.">
+
+[Objetivo](#objetivo) · [Arquitetura](#arquitetura) · [Como rodar](#como-rodar-passo-a-passo) · [A extensão](#como-a-extensão-funciona) · [A API](#a-api) · [Dados](#dados) · [Modelo](#modelo) · [Resultados](#resultados) · [Limitações](#limitações) · [Testes](#testes-automatizados)
+
+</div>
 
 Projeto de portfólio que estima se o texto de uma notícia em português se parece mais com as notícias falsas ou com as verdadeiras de um corpus de pesquisa, o [Fake.br Corpus](https://github.com/roneysco/Fake.br-Corpus). São três partes:
 
@@ -25,6 +31,7 @@ Estudar, de ponta a ponta, como um classificador de texto vai do dado bruto até
 ## Arquitetura
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFF4EA", "primaryTextColor": "#1B1740", "primaryBorderColor": "#1B1740", "lineColor": "#FF5FAE", "textColor": "#1B1740", "clusterBkg": "#F5B8DC", "clusterBorder": "#1B1740", "titleColor": "#1B1740", "edgeLabelBackground": "#FFF4EA"}}}%%
 flowchart LR
     subgraph treino["Treino (feito uma vez)"]
         A["scripts/baixar_dados.py"] --> B["dados/Fake.br-Corpus"]
@@ -38,6 +45,10 @@ flowchart LR
         G -->|"classificação, confiança e aviso"| F
     end
     D --> H
+    classDef default fill:#FFF4EA,stroke:#1B1740,stroke-width:2px,color:#1B1740
+    style treino fill:#F5B8DC,stroke:#1B1740,stroke-width:2px
+    style uso fill:#D4EC80,stroke:#1B1740,stroke-width:2px
+    linkStyle default stroke:#FF5FAE,stroke-width:2.5px
 ```
 
 | Parte | O que faz |
@@ -302,6 +313,7 @@ python -m pytest -m lento
 | `extensao/` | Extensão do Chrome (Manifest V3) |
 | `tests/` | Testes automatizados com pytest |
 | `dados/` | Criada pelo script de download; fica fora do git |
+| `imagens/` | Banner, cartão final e botões deste README |
 
 ## Créditos
 
@@ -312,6 +324,18 @@ python -m pytest -m lento
 
 **Fonte Inter.** A extensão usa a fonte [Inter](https://github.com/rsms/inter), distribuída sob a SIL Open Font License 1.1 (licença em `extensao/fontes/LICENSE-Inter.txt`).
 
+**Imagens do README.** O banner, o cartão final e os botões seguem a identidade visual do [meu portfólio](https://rafaellaborges137-lang.github.io) e usam as fontes [Bungee](https://fonts.google.com/specimen/Bungee), [Pinyon Script](https://fonts.google.com/specimen/Pinyon+Script) e [Poppins](https://fonts.google.com/specimen/Poppins), distribuídas sob a SIL Open Font License 1.1. O texto das imagens foi convertido em contornos, então elas aparecem iguais em qualquer computador.
+
 ## Origem
 
 Este projeto nasceu no desafio em grupo de Fake News (Grupo 2) da Residência em IA, no qual a autora desenvolveu o modelo Naive Bayes calibrado. Esta é uma versão individual, com todo o código escrito do zero.
+
+<br>
+
+<div align="center">
+
+<img src="imagens/contato.svg" width="100%" alt="Vamos conversar? Este projeto faz parte do meu portfólio de IA aplicada.">
+
+<a href="https://rafaellaborges137-lang.github.io"><img src="imagens/botao-portfolio.svg" height="52" alt="Ver portfólio"></a>&nbsp;&nbsp;<a href="https://www.linkedin.com/in/rafaella-borges-031603211"><img src="imagens/botao-linkedin.svg" height="52" alt="LinkedIn"></a>&nbsp;&nbsp;<a href="https://github.com/rafaellaborges137-lang"><img src="imagens/botao-github.svg" height="52" alt="GitHub"></a>
+
+</div>
